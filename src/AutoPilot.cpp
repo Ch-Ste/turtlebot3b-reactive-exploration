@@ -7,9 +7,9 @@ class AutoPilot : public rclcpp::Node
 public:
     AutoPilot() : Node("autopilot")
     {
-        // Subscriber to /scan
+        // Subscriber to /scana
         scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
-            "/scan", 10,
+            "/scan", rclcpp::SensorDataQoS(),
             std::bind(&AutoPilot::scan_callback, this, std::placeholders::_1));
 
         // Publisher to /cmd_vel
@@ -32,7 +32,7 @@ private:
         }
         else
         {
-            cmd_msg.linear.x = 0.5; // move forward
+            cmd_msg.linear.x = 0.1; // move forward
             cmd_msg.angular.z = 0.0;
         }
 
