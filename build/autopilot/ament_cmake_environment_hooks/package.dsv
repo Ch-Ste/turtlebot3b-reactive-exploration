@@ -1,0 +1,4 @@
+source;share/autopilot/local_setup.bash
+source;share/autopilot/local_setup.dsv
+source;share/autopilot/local_setup.sh
+source;share/autopilot/local_setup.zsh

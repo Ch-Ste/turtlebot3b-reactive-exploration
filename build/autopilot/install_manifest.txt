@@ -1,0 +1,16 @@
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/lib/autopilot/autopilot
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/ament_index/resource_index/package_run_dependencies/autopilot
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/ament_index/resource_index/parent_prefix_path/autopilot
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/environment/ament_prefix_path.sh
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/environment/ament_prefix_path.dsv
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/environment/path.sh
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/environment/path.dsv
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/local_setup.bash
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/local_setup.sh
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/local_setup.zsh
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/local_setup.dsv
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/package.dsv
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/ament_index/resource_index/packages/autopilot
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/cmake/autopilotConfig.cmake
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/cmake/autopilotConfig-version.cmake
+/home/ros/ros2_lab2/AdvancedRobotics_Lab2/install/autopilot/share/autopilot/package.xml
