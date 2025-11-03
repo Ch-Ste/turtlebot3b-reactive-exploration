@@ -7,20 +7,17 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
-add_executable(autopilot src/AutoPilot.cpp)
-ament_target_dependencies(autopilot rclcpp std_msgs geometry_msgs sensor_msgs)
+# The executable name is random_explorer_node, matching the C++ file's purpose
+add_executable(random_explorer_node src/random_explorer_node.cpp)
+ament_target_dependencies(random_explorer_node rclcpp geometry_msgs sensor_msgs)
 
 install(TARGETS
-	autopilot
-	DESTINATION lib/${PROJECT_NAME})
+    random_explorer_node
+    DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
