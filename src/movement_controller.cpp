@@ -1,65 +1,92 @@
 #include "rclcpp/rclcpp.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "std_msgs/msg/bool.hpp"
-#include <random>
+#include "std_msgs/msg/float32.hpp"
 #include <chrono>
 using namespace std::chrono_literals;
 
-class MovementController : public rclcpp::Node {
+class MovementController : public rclcpp::Node
+{
 public:
-  MovementController() : Node("movement_controller"), rng_(std::random_device{}())
+  MovementController() : Node("movement_controller")
   {
+    // Parameters
+    this->declare_parameter<double>("forward_speed", 0.22);
+    this->declare_parameter<double>("turn_speed", 1.1);
+    this->declare_parameter<int>("debounce_cycles", 3);
+
+    // Publishers
     cmd_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
 
+    // Subscriptions
     obstacle_sub_ = this->create_subscription<std_msgs::msg::Bool>(
       "/obstacle_detected", 10,
       std::bind(&MovementController::obstacle_callback, this, std::placeholders::_1));
 
-    // parameters
-    this->declare_parameter<double>("forward_speed", 0.2);
-    this->declare_parameter<double>("turn_speed", 0.6);
-    this->declare_parameter<int>("debounce_cycles", 3);
+    left_sub_ = this->create_subscription<std_msgs::msg::Float32>(
+      "/left_clearance", 10,
+      std::bind(&MovementController::left_callback, this, std::placeholders::_1));
 
+    right_sub_ = this->create_subscription<std_msgs::msg::Float32>(
+      "/right_clearance", 10,
+      std::bind(&MovementController::right_callback, this, std::placeholders::_1));
+
+    // Control loop timer
     timer_ = this->create_wall_timer(100ms, std::bind(&MovementController::control_loop, this));
+
+    // Read debounce parameter
+    debounce_max_ = this->get_parameter("debounce_cycles").as_int();
   }
 
 private:
+  // Callbacks
   void obstacle_callback(const std_msgs::msg::Bool::SharedPtr msg)
   {
-    // simple debounce to avoid instantaneous flicker
-    if (msg->data) {
-      obstacle_count_ = std::min(obstacle_count_ + 1, debounce_max_);
-    } else {
-      obstacle_count_ = std::max(obstacle_count_ - 1, -debounce_max_);
-    }
-    // set current logical state only when count saturates
-    if (obstacle_count_ >= debounce_max_) {
-      if (!obstacle_) { // rising edge
-        choose_turn_direction();
-      }
+    // Debounce logic to avoid flickering
+    if (msg->data)
+      obstacle_counter_ = std::min(obstacle_counter_ + 1, debounce_max_);
+    else
+      obstacle_counter_ = std::max(obstacle_counter_ - 1, -debounce_max_);
+
+    if (obstacle_counter_ >= debounce_max_)
       obstacle_ = true;
-    } else if (obstacle_count_ <= -debounce_max_) {
+    else if (obstacle_counter_ <= -debounce_max_)
       obstacle_ = false;
-    }
   }
 
-  void choose_turn_direction()
+  void left_callback(const std_msgs::msg::Float32::SharedPtr msg)
   {
-    // pick left or right randomly
-    std::uniform_int_distribution<int> dist(0, 1);
-    turn_left_ = (dist(rng_) == 0);
+    left_clear_ = msg->data;
   }
 
+  void right_callback(const std_msgs::msg::Float32::SharedPtr msg)
+  {
+    right_clear_ = msg->data;
+  }
+
+  // Main control loop
   void control_loop()
   {
     geometry_msgs::msg::Twist cmd;
-    const double forward_speed = this->get_parameter("forward_speed").as_double();
-    const double turn_speed = this->get_parameter("turn_speed").as_double();
 
-    if (obstacle_) {
+    double forward_speed = this->get_parameter("forward_speed").as_double();
+    double turn_speed = this->get_parameter("turn_speed").as_double();
+
+    if (obstacle_)
+    {
+      // Stop forward movement
       cmd.linear.x = 0.0;
-      cmd.angular.z = turn_left_ ? turn_speed : -turn_speed;
-    } else {
+
+      // Decide turn direction based on side clearance
+      if (left_clear_ > right_clear_) {
+        cmd.angular.z = turn_speed;    // turn left
+      } else {
+        cmd.angular.z = -turn_speed;   // turn right
+      }
+    }
+    else
+    {
+      // No obstacle: move straight
       cmd.linear.x = forward_speed;
       cmd.angular.z = 0.0;
     }
@@ -67,18 +94,25 @@ private:
     cmd_pub_->publish(cmd);
   }
 
+  // Member variables
+  // ROS interfaces
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_pub_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr obstacle_sub_;
+  rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr left_sub_;
+  rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr right_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 
+  // State
   bool obstacle_ = false;
-  int obstacle_count_ = 0;
-  int debounce_max_ = 3; // can be tuned; read from parameter if needed
-  bool turn_left_ = true;
+  int obstacle_counter_ = 0;
+  int debounce_max_ = 3;
 
-  std::mt19937 rng_;
+  float left_clear_ = 1.0;
+  float right_clear_ = 1.0;
 };
 
+
+// Main
 int main(int argc, char **argv)
 {
   rclcpp::init(argc, argv);
@@ -86,3 +120,4 @@ int main(int argc, char **argv)
   rclcpp::shutdown();
   return 0;
 }
+
