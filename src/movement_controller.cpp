@@ -2,6 +2,7 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/float32.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
 #include <chrono>
 using namespace std::chrono_literals;
 
@@ -12,7 +13,7 @@ public:
   {
     // Parameters
     this->declare_parameter<double>("forward_speed", 0.22);
-    this->declare_parameter<double>("turn_speed", 1.1);
+    this->declare_parameter<double>("turn_speed", 0.9);
     this->declare_parameter<int>("debounce_cycles", 3);
 
     // Publishers
@@ -31,18 +32,26 @@ public:
       "/right_clearance", 10,
       std::bind(&MovementController::right_callback, this, std::placeholders::_1));
 
-    // Control loop timer
+    goal_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
+      "/goal_pose", 10,
+      std::bind(&MovementController::goal_callback, this, std::placeholders::_1));
+
+    stop_sub_ = this->create_subscription<std_msgs::msg::Bool>(
+      "/stop_exploration", 10,
+      std::bind(&MovementController::stop_callback, this, std::placeholders::_1));
+
+    // Control loop
     timer_ = this->create_wall_timer(100ms, std::bind(&MovementController::control_loop, this));
 
-    // Read debounce parameter
     debounce_max_ = this->get_parameter("debounce_cycles").as_int();
   }
 
 private:
+  // -------------------------
   // Callbacks
+  // -------------------------
   void obstacle_callback(const std_msgs::msg::Bool::SharedPtr msg)
   {
-    // Debounce logic to avoid flickering
     if (msg->data)
       obstacle_counter_ = std::min(obstacle_counter_ + 1, debounce_max_);
     else
@@ -55,38 +64,61 @@ private:
   }
 
   void left_callback(const std_msgs::msg::Float32::SharedPtr msg)
-  {
-    left_clear_ = msg->data;
-  }
+  { left_clear_ = msg->data; }
 
   void right_callback(const std_msgs::msg::Float32::SharedPtr msg)
+  { right_clear_ = msg->data; }
+
+  void goal_callback(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
   {
-    right_clear_ = msg->data;
+    goal_active_ = true;   // A new frontier goal has been published
   }
 
-  // Main control loop
+  void stop_callback(const std_msgs::msg::Bool::SharedPtr msg)
+  {
+    if (msg->data) exploration_stopped_ = true;
+  }
+
+  // -------------------------
+  // Control logic
+  // -------------------------
   void control_loop()
   {
     geometry_msgs::msg::Twist cmd;
 
+    if (exploration_stopped_) {
+      cmd.linear.x = 0.0;
+      cmd.angular.z = 0.0;
+      cmd_pub_->publish(cmd);
+      return;
+    }
+
+    // If frontier goal is active → movement controller stays passive except obstacle avoidance
+    if (goal_active_) {
+      if (obstacle_) {
+        double turn_speed = this->get_parameter("turn_speed").as_double();
+        // Apply side-aware safety turn
+        if (left_clear_ > right_clear_) cmd.angular.z = turn_speed;
+        else cmd.angular.z = -turn_speed;
+      }
+      // Publish command anyway (safe)
+      cmd_pub_->publish(cmd);
+      return;
+    }
+
+    // -------------------------
+    // Reactive random exploration mode
+    // -------------------------
     double forward_speed = this->get_parameter("forward_speed").as_double();
     double turn_speed = this->get_parameter("turn_speed").as_double();
 
-    if (obstacle_)
-    {
-      // Stop forward movement
+    if (obstacle_) {
       cmd.linear.x = 0.0;
-
-      // Decide turn direction based on side clearance
-      if (left_clear_ > right_clear_) {
-        cmd.angular.z = turn_speed;    // turn left
-      } else {
-        cmd.angular.z = -turn_speed;   // turn right
-      }
-    }
-    else
-    {
-      // No obstacle: move straight
+      if (left_clear_ > right_clear_)
+        cmd.angular.z = turn_speed;
+      else
+        cmd.angular.z = -turn_speed;
+    } else {
       cmd.linear.x = forward_speed;
       cmd.angular.z = 0.0;
     }
@@ -94,25 +126,28 @@ private:
     cmd_pub_->publish(cmd);
   }
 
-  // Member variables
-  // ROS interfaces
+  // -------------------------
+  // Members
+  // -------------------------
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr cmd_pub_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr obstacle_sub_;
   rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr left_sub_;
   rclcpp::Subscription<std_msgs::msg::Float32>::SharedPtr right_sub_;
+  rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_sub_;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr stop_sub_;
   rclcpp::TimerBase::SharedPtr timer_;
 
-  // State
   bool obstacle_ = false;
   int obstacle_counter_ = 0;
   int debounce_max_ = 3;
 
   float left_clear_ = 1.0;
   float right_clear_ = 1.0;
+
+  bool goal_active_ = false;
+  bool exploration_stopped_ = false;
 };
 
-
-// Main
 int main(int argc, char **argv)
 {
   rclcpp::init(argc, argv);

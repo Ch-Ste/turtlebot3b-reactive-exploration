@@ -33,12 +33,10 @@ private:
     auto &ranges = msg->ranges;
     int n = ranges.size();
 
-    // ---------------------------
-    // Sector definitions (indexes)
-    // ---------------------------
-    // FRONT: indices near 0 and near end (wrap-around)
-    // LEFT : indices around +20°
-    // RIGHT: indices around 360°-20°
+    // Sector definitions
+    // Front: indices near 0 and near end (wrap-around)
+    // Left : indices around +20°
+    // Right: indices around -20°
     
     int front_start_1 = 0;
     int front_end_1   = width;

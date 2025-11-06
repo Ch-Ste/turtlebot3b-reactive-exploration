@@ -26,7 +26,7 @@ private:
         double explored_ratio = (double)free_cells / (double)total_cells;
         RCLCPP_INFO(this->get_logger(), "Explored: %.2f%%", explored_ratio * 100.0);
 
-        if (explored_ratio > 0.75) {
+        if (explored_ratio > 0.53) {
             std_msgs::msg::Bool stop;
             stop.data = true;
             stop_pub_->publish(stop);
