@@ -1,4 +1,4 @@
-# Autopilot TurtleBot3 — Autonomous Exploration Package
+# Autopilot TurtleBot3 Repository
 
 This ROS 2 package implements an autonomous exploration system for TurtleBot3 Burger.  
 It uses a sector-based LiDAR obstacle detector, a side-aware motion controller, and an exploration manager that halts exploration once the map has reached a desired level.
