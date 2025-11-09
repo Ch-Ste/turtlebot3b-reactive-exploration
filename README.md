@@ -102,6 +102,7 @@ The TurtleBot3 SLAM map may allocate a fixed-size occupancy grid larger than the
 
 # 4. Structure
 ## This architecture is to be followed :
+```
 autopilot/
 ├── src/
 │   ├── obstacle_detector.cpp        # Processes LiDAR scans and computes obstacle detection and side clearances
@@ -111,6 +112,7 @@ autopilot/
 │   ├── autopilot.launch.py         # Launch file to start all autopilot nodes
 ├── CMakeLists.txt                  # Build instructions for colcon
 └── package.xml                     # ROS 2 package metadata and dependencies
+```
 
 # 5. Contacts
 
