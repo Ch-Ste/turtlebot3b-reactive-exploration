@@ -16,8 +16,8 @@ public:
       std::bind(&MovementController::obstacle_callback, this, std::placeholders::_1));
 
     // parameters
-    this->declare_parameter<double>("forward_speed", 0.2);
-    this->declare_parameter<double>("turn_speed", 0.6);
+    this->declare_parameter<double>("forward_speed", 0.22);
+    this->declare_parameter<double>("turn_speed", 0.8);
     this->declare_parameter<int>("debounce_cycles", 3);
 
     timer_ = this->create_wall_timer(100ms, std::bind(&MovementController::control_loop, this));

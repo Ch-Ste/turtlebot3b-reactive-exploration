@@ -7,16 +7,21 @@ def generate_launch_description():
 	Node(
 		package='autopilot',
 		executable='obstacle_detector',
-		name='obstacle_detector'
+		name='obstacle_detector',
+		parameters=[{"use_sim_time": True}]
+
 	),
 	Node(
 		package='autopilot',
 		executable='movement_controller',
-		name='movement_controller'
+		name='movement_controller',
+		parameters=[{"use_sim_time": True}]
+
 	),
 	Node(
 		package='autopilot',
 		executable='exploration_manager',
-		name='exploration_manager'
+		name='exploration_manager',
+		parameters=[{"use_sim_time": True}]
 	),
 	])

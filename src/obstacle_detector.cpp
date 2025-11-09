@@ -23,8 +23,8 @@ public:
     obstacle_pub_ = this->create_publisher<std_msgs::msg::Bool>("/obstacle_detected", 10);
 
     // parameterizable threshold & angle width
-    this->declare_parameter<double>("min_distance", 0.4);
-    this->declare_parameter<double>("half_angle_deg", 20.0);
+    this->declare_parameter<double>("min_distance", 0.5);
+    this->declare_parameter<double>("half_angle_deg", 25.0);
   }
 
 private:
