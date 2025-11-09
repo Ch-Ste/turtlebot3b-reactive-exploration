@@ -1,74 +1,111 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/float32.hpp"
 #include <cmath>
-
-static double normalize_angle_2pi(double a) {
-  // Normalize to [0, 2*pi)
-  const double TWO_PI = 2.0 * M_PI;
-  a = std::fmod(a, TWO_PI);
-  if (a < 0.0) a += TWO_PI;
-  return a;
-}
 
 class ObstacleDetector : public rclcpp::Node
 {
 public:
   ObstacleDetector() : Node("obstacle_detector")
   {
+    this->declare_parameter<double>("min_distance", 0.5);
+    this->declare_parameter<int>("sector_width_deg", 25);
+
     scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
       "/scan", rclcpp::SensorDataQoS(),
       std::bind(&ObstacleDetector::scan_callback, this, std::placeholders::_1));
 
     obstacle_pub_ = this->create_publisher<std_msgs::msg::Bool>("/obstacle_detected", 10);
+<<<<<<< HEAD
 
     // parameterizable threshold & angle width
     this->declare_parameter<double>("min_distance", 0.5);
     this->declare_parameter<double>("half_angle_deg", 25.0);
+=======
+    left_pub_ = this->create_publisher<std_msgs::msg::Float32>("/left_clearance", 10);
+    right_pub_ = this->create_publisher<std_msgs::msg::Float32>("/right_clearance", 10);
+>>>>>>> develop
   }
 
 private:
+
   void scan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg)
   {
-    const double min_dist = this->get_parameter("min_distance").as_double();
-    const double half_angle_rad = this->get_parameter("half_angle_deg").as_double() * M_PI / 180.0;
+    double min_dist = this->get_parameter("min_distance").as_double();
+    int width_deg = this->get_parameter("sector_width_deg").as_int();
 
-    bool obstacle = false;
+    int width = width_deg;  // ~1° per reading → width in indices
 
-    const double angle_min = msg->angle_min;
-    const double angle_inc = msg->angle_increment;
-    const size_t n = msg->ranges.size();
+    auto &ranges = msg->ranges;
+    int n = ranges.size();
+    // Sector definition
+    // Front: indices near 0 and near end (wrap-around)
+    // Left : indices around +width°
+    // Right: indices around 360°-width°
+    
+    int front_start_1 = 0;
+    int front_end_1 = width;
 
-    // target direction is 0 rad (front). We'll normalize all angles to [0, 2pi)
-    const double target = 0.0;
-    const double target_norm = normalize_angle_2pi(target);
+    int front_start_2 = n - width;
+    int front_end_2 = n - 1;
 
-    for (size_t i = 0; i < n; ++i) {
-      float r = msg->ranges[i];
-      if (std::isnan(r) || std::isinf(r) || r <= 0.01f) continue;
+    int left_start = width;
+    int left_end = 2 * width;
 
-      double angle = angle_min + static_cast<double>(i) * angle_inc; // in radians
-      double a_norm = normalize_angle_2pi(angle);
+    int right_start = n - 2 * width;
+    int right_end = n - width;
 
-      // compute smallest angular difference to target (taking wrap-around into account)
-      double diff = fabs(a_norm - target_norm);
-      if (diff > M_PI) diff = 2.0 * M_PI - diff; // shortest distance
+    bool forward_obstacle = false;
+    float left_min = 1000.0f;
+    float right_min = 1000.0f;
 
-      if (diff <= half_angle_rad) {
-        if (r < min_dist) {
-          obstacle = true;
-          break;
-        }
-      }
+
+    // Front detection
+    auto check_range = [&](int i){
+      float r = ranges[i];
+      return (!std::isnan(r) && !std::isinf(r) && r > 0.01f);
+    };
+
+    for (int i=front_start_1; i<=front_end_1; i++) {
+      if (check_range(i) && ranges[i] < min_dist)
+        forward_obstacle = true;
+    }
+    for (int i=front_start_2; i<=front_end_2; i++) {
+      if (check_range(i) && ranges[i] < min_dist)
+        forward_obstacle = true;
     }
 
-    std_msgs::msg::Bool out;
-    out.data = obstacle;
-    obstacle_pub_->publish(out);
+    // Left sector detection
+    for (int i=left_start; i<=left_end; i++) {
+      if (check_range(i) && ranges[i] < left_min)
+        left_min = ranges[i];
+    }
+
+    // Right sector
+    for (int i=right_start; i<=right_end; i++) {
+      if (check_range(i) && ranges[i] < right_min)
+        right_min = ranges[i];
+    }
+
+    // Publish results
+    std_msgs::msg::Bool obs_msg;
+    obs_msg.data = forward_obstacle;
+    obstacle_pub_->publish(obs_msg);
+
+    std_msgs::msg::Float32 msg_l;
+    msg_l.data = left_min;
+    left_pub_->publish(msg_l);
+
+    std_msgs::msg::Float32 msg_r;
+    msg_r.data = right_min;
+    right_pub_->publish(msg_r);
   }
 
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr obstacle_pub_;
+  rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr left_pub_;
+  rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr right_pub_;
 };
 
 int main(int argc, char **argv)
@@ -78,3 +115,7 @@ int main(int argc, char **argv)
   rclcpp::shutdown();
   return 0;
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> develop
