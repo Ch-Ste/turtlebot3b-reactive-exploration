@@ -17,15 +17,8 @@ public:
       std::bind(&ObstacleDetector::scan_callback, this, std::placeholders::_1));
 
     obstacle_pub_ = this->create_publisher<std_msgs::msg::Bool>("/obstacle_detected", 10);
-<<<<<<< HEAD
-
-    // parameterizable threshold & angle width
-    this->declare_parameter<double>("min_distance", 0.5);
-    this->declare_parameter<double>("half_angle_deg", 25.0);
-=======
     left_pub_ = this->create_publisher<std_msgs::msg::Float32>("/left_clearance", 10);
     right_pub_ = this->create_publisher<std_msgs::msg::Float32>("/right_clearance", 10);
->>>>>>> develop
   }
 
 private:
@@ -115,7 +108,3 @@ int main(int argc, char **argv)
   rclcpp::shutdown();
   return 0;
 }
-<<<<<<< HEAD
-=======
-
->>>>>>> develop
