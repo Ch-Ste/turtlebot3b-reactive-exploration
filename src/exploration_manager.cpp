@@ -22,25 +22,27 @@ private:
         int total_cells = msg->data.size();
         double map_ratio = 0.54; // To adapt to the map : Gazebo world map is complete after 54%
 
+		if (total_cells == 0) {
+            RCLCPP_WARN(this->get_logger(), "Received an empty map.");
+            return;
+        }
+		
         for (int v : msg->data) {
             if (v == 0) free_cells++;
-        }
-	// Finding the exploration ratio 
-        double explored_ratio = (double)free_cells / (double)total_cells;
-<<<<<<< HEAD
-        RCLCPP_INFO(this->get_logger(), "Explored: %.2f%%", explored_ratio * 100.0);
+        } 
+		// Finding the exploration ratio
+		double explored_ratio = (double)free_cells / (double)total_cells;
+		
+		RCLCPP_INFO(this->get_logger(), "Explored: %.2f%%", (explored_ratio / map_ratio) * 100.0);
+		
+		// Instruction if ratio exceeds the threshold (this value can be adjusted in function of the map)
+		if (explored_ratio / map_ratio > 0.98) {
+		    std_msgs::msg::Bool stop;
+		    stop.data = true;
+		    stop_pub_->publish(stop);
+		    RCLCPP_WARN(this->get_logger(), "Exploration complete. Stopping robot.");
+		}
 
-        if (explored_ratio > 0.53) {
-=======
-        RCLCPP_INFO(this->get_logger(), "Explored: %.2f%%", (explored_ratio/map_ratio) * 100.0);
-	// Instruction if ratio exceeds the threshold (this value can be adjusted in function of the map)
-        if (explored_ratio/map_ratio > 0.98) {
->>>>>>> develop
-            std_msgs::msg::Bool stop;
-            stop.data = true;
-            stop_pub_->publish(stop);
-            RCLCPP_WARN(this->get_logger(), "Exploration complete. Stopping robot.");
-        }
     }
 
     rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr map_sub_;
