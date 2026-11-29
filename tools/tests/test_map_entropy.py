@@ -12,16 +12,26 @@ import map_entropy as me  # noqa: E402
 
 def write_map(tmp_path, img, name="m"):
     Image.fromarray(img.astype(np.uint8)).save(tmp_path / f"{name}.pgm")
-    meta = {"image": f"{name}.pgm", "mode": "trinary", "resolution": 0.05,
-            "origin": [0, 0, 0], "negate": 0, "occupied_thresh": 0.65, "free_thresh": 0.25}
+    meta = {
+        "image": f"{name}.pgm",
+        "mode": "trinary",
+        "resolution": 0.05,
+        "origin":,
+        "negate": 0,
+        "occupied_thresh": 0.65,
+        "free_thresh": 0.25,
+    }
     (tmp_path / f"{name}.yaml").write_text(yaml.safe_dump(meta))
     return tmp_path / f"{name}.yaml"
+
 
 def test_binary_entropy_values():
     assert me.binary_entropy(np.array([0.5]))[0] == pytest.approx(1.0)
     assert me.binary_entropy(np.array([0.0]))[0] < 1e-5
     assert me.binary_entropy(np.array([1.0]))[0] < 1e-5
-    assert me.binary_entropy(np.array([0.2]))[0] == pytest.approx(me.binary_entropy(np.array([0.8]))[0])
+    expected = me.binary_entropy(np.array([0.8]))[0]
+    assert me.binary_entropy(np.array([0.2]))[0] == pytest.approx(expected)
+
 
 def test_all_unknown_map_is_one_bit_per_cell(tmp_path):
     y = write_map(tmp_path, np.full((10, 10), 205))
@@ -29,7 +39,8 @@ def test_all_unknown_map_is_one_bit_per_cell(tmp_path):
     assert stats["mean_bits_per_cell"] == pytest.approx(1.0)
     assert stats["total_bits"] == pytest.approx(100.0)
     assert stats["unknown_cells"] == 100
-  
+
+
 def test_fully_known_map_has_low_entropy(tmp_path):
     img = np.full((10, 10), 254)
     img[:, 0] = 0
@@ -37,7 +48,8 @@ def test_fully_known_map_has_low_entropy(tmp_path):
     stats, _ = me.map_entropy(y)
     assert stats["unknown_cells"] == 0
     assert stats["mean_bits_per_cell"] < 0.05
-  
+
+
 def test_more_unknown_means_more_entropy(tmp_path):
     a = np.full((10, 10), 254)
     b = a.copy()
@@ -58,6 +70,7 @@ def test_legacy_method_drops_free_cells_and_scores_unknown_below_one_bit(tmp_pat
     img = np.full((10, 10), 205)
     img[:5] = 254  # free, excluded by the legacy mask
     stats, _ = me.map_entropy(write_map(tmp_path, img), legacy=True)
+    expected = me.binary_entropy(np.array([205 / 255]))[0]
     assert stats["cells_counted"] == 50
-    assert stats["mean_bits_per_cell"] == pytest.approx(me.binary_entropy(np.array([205 / 255]))[0], rel=1e-3)
+    assert stats["mean_bits_per_cell"] == pytest.approx(expected, rel=1e-3)
     assert stats["mean_bits_per_cell"] < 0.75
