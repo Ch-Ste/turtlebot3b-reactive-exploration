@@ -9,14 +9,14 @@ from launch_ros.actions import Node
 def generate_launch_description():
     pkg_dir = get_package_share_directory('autopilot')
     params_path = os.path.join(pkg_dir, 'config', 'autopilot_params.yaml')
-    
+
     use_sim_time = LaunchConfiguration('use_sim_time')
     params_file = LaunchConfiguration('params_file')
-    
+
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('params_file', default_value=params_path),
-    
+
         Node(
             package='autopilot',
             executable='obstacle_detector',

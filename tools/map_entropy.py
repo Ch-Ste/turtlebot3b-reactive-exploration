@@ -126,7 +126,7 @@ def main():
     print(f"Total map entropy    : {stats['total_bits']:.2f} bits")
     print(f"Mean entropy per cell: {stats['mean_bits_per_cell']:.4f} bits")
     if "unknown_cells" in stats:
-        print(f"Unknown cells        : {stats['unknown_cells']} ({stats['unknown_bits']:.2f} bits)")
+        print(f"Unknown cells : {stats['unknown_cells']} ({stats['unknown_bits']:.2f} bits)")
     if args.save or args.show:
         plot_entropy(h, "Map entropy (per cell)", args.save, args.show)
 
