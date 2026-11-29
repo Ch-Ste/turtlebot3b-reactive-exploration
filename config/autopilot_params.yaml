@@ -1,0 +1,16 @@
+# Values used for the final tests in the lab report (see docs/lab2_autonomous_exploration.md).
+obstacle_detector:
+  ros__parameters:
+    min_distance: 0.5        # m, front obstacle threshold
+    sector_width_deg: 25     # deg, width of the front / left / right sectors
+
+movement_controller:
+  ros__parameters:
+    forward_speed: 0.22      # m/s, TurtleBot3 Burger maximum
+    turn_speed: 0.8          # rad/s
+    debounce_cycles: 3       # consecutive scans needed to flip the obstacle flag
+
+exploration_manager:
+  ros__parameters:
+    map_ratio: 0.54          # free/total ratio reached when the arena is fully mapped (world specific)
+    completion_threshold: 0.98
