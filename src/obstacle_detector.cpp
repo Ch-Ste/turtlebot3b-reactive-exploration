@@ -11,12 +11,17 @@
 class ObstacleDetector : public rclcpp::Node
 {
 public:
-  ObstacleDetector() : Node("obstacle_detector")
+  ObstacleDetector()
+  : Node("obstacle_detector")
   {
     min_distance_ = this->declare_parameter<double>("min_distance", 0.5);
     sector_width_deg_ = this->declare_parameter<int>("sector_width_deg", 25);
-    
-    param_cb_ = this->add_on_set_parameters_callback(std::bind(&ObstacleDetector::on_parameters, this, std::placeholders::_1));
+
+    param_cb_ =
+      this->add_on_set_parameters_callback(
+      std::bind(
+        &ObstacleDetector::on_parameters, this,
+        std::placeholders::_1));
 
     scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
       "/scan", rclcpp::SensorDataQoS(),
@@ -28,7 +33,6 @@ public:
   }
 
 private:
-
   rcl_interfaces::msg::SetParametersResult on_parameters(
     const std::vector<rclcpp::Parameter> & params)
   {
@@ -84,7 +88,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr right_pub_;
 };
 
-int main(int argc, char **argv)
+int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<ObstacleDetector>());

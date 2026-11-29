@@ -1,4 +1,3 @@
-
 #include "rclcpp/rclcpp.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "std_msgs/msg/bool.hpp"
@@ -14,31 +13,49 @@ using namespace std::chrono_literals;
 class MovementController : public rclcpp::Node
 {
 public:
-  MovementController() : Node("movement_controller")
+  MovementController()
+  : Node("movement_controller")
   {
     forward_speed_ = this->declare_parameter<double>("forward_speed", 0.22);
     turn_speed_ = this->declare_parameter<double>("turn_speed", 0.8);
     debounce_.set_cycles(this->declare_parameter<int>("debounce_cycles", 3));
 
-    param_cb_ = this->add_on_set_parameters_callback(std::bind(&MovementController::on_parameters, this, std::placeholders::_1));
-    
+    param_cb_ =
+      this->add_on_set_parameters_callback(
+      std::bind(
+        &MovementController::on_parameters, this,
+        std::placeholders::_1));
+
     // Publishers
     cmd_pub_ = this->create_publisher<geometry_msgs::msg::Twist>("/cmd_vel", 10);
 
     // Subscriptions
-    obstacle_sub_ = this->create_subscription<std_msgs::msg::Bool>("/obstacle_detected", 10, std::bind(&MovementController::obstacle_callback, this, std::placeholders::_1));
+    obstacle_sub_ = this->create_subscription<std_msgs::msg::Bool>(
+      "/obstacle_detected", 10, std::bind(
+        &MovementController::obstacle_callback, this,
+        std::placeholders::_1));
 
-    left_sub_ = this->create_subscription<std_msgs::msg::Float32>("/left_clearance", 10, [this](const std_msgs::msg::Float32::SharedPtr m) {left_clear_ = m->data;});
-    right_sub_ = this->create_subscription<std_msgs::msg::Float32>("/right_clearance", 10, [this](const std_msgs::msg::Float32::SharedPtr m) {right_clear_ = m->data;});
-    
-    stop_sub_ = this->create_subscription<std_msgs::msg::Bool>("/stop_exploration", rclcpp::QoS(1).reliable().transient_local(), std::bind(&MovementController::stop_callback, this, std::placeholders::_1));
-      
+    left_sub_ =
+      this->create_subscription<std_msgs::msg::Float32>(
+      "/left_clearance", 10,
+      [this](const std_msgs::msg::Float32::SharedPtr m) {left_clear_ = m->data;});
+    right_sub_ =
+      this->create_subscription<std_msgs::msg::Float32>(
+      "/right_clearance", 10,
+      [this](const std_msgs::msg::Float32::SharedPtr m) {right_clear_ = m->data;});
+
+    stop_sub_ = this->create_subscription<std_msgs::msg::Bool>(
+      "/stop_exploration", rclcpp::QoS(
+        1).reliable().transient_local(),
+      std::bind(&MovementController::stop_callback, this, std::placeholders::_1));
+
     // Control loop timer
     timer_ = this->create_wall_timer(100ms, std::bind(&MovementController::control_loop, this));
   }
 
 private:
-  rcl_interfaces::msg::SetParametersResult on_parameters(const std::vector<rclcpp::Parameter> & params)
+  rcl_interfaces::msg::SetParametersResult on_parameters(
+    const std::vector<rclcpp::Parameter> & params)
   {
     rcl_interfaces::msg::SetParametersResult result;
     result.successful = true;
@@ -58,7 +75,7 @@ private:
   {
     obstacle_ = debounce_.update(msg->data);
   }
-  
+
   void stop_callback(const std_msgs::msg::Bool::SharedPtr msg)
   {
     // true halts the robot, false lets it resume.
@@ -103,7 +120,7 @@ private:
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
-int main(int argc, char **argv)
+int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<MovementController>());
