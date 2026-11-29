@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Per-cell Shannon entropy of a saved occupancy-grid map (.yaml + .pgm).
+"""
+Compute per-cell Shannon entropy of a saved occupancy-grid map (.yaml + .pgm).
 
 Each cell holds an occupancy probability p, and its binary entropy is
 
@@ -32,21 +33,24 @@ from PIL import Image
 UNKNOWN_PIXEL = 205  # map_saver, trinary mode
 EPS = 1e-7           # avoids log(0)
 
+
 def load_map_metadata(yaml_path):
     with open(yaml_path, "r") as f:
         return yaml.safe_load(f)
 
+
 def load_pgm(pgm_path):
     return np.array(Image.open(pgm_path).convert("L"))
 
+
 def binary_entropy(p):
-    """Binary Shannon entropy in bits, element-wise."""
+    """Compute binary Shannon entropy in bits, element-wise."""
     p = np.clip(p, EPS, 1.0 - EPS)
     return -(p * np.log2(p) + (1.0 - p) * np.log2(1.0 - p))
 
 
 def occupancy_probabilities(img, negate=False):
-    """Pixels -> P(occupied). Returns (p, unknown_mask)."""
+    """Convert pixel values to occupancy probabilities P(occupied)."""
     p = img.astype(np.float64) / 255.0
     if not negate:
         p = 1.0 - p
@@ -56,7 +60,7 @@ def occupancy_probabilities(img, negate=False):
 
 
 def legacy_entropy(img):
-    """Method used in the lab reports. Returns (entropy_map, valid_mask)."""
+    """Compute entropy using the legacy method from the lab reports."""
     p = img.astype(np.float32) / 255.0
     p[(img > 250) & (img < 255)] = 0.5
     return binary_entropy(p), img < 254
@@ -88,6 +92,7 @@ def map_entropy(yaml_path, legacy=False):
     h = binary_entropy(p)
     return summarize(h, np.ones_like(unknown, dtype=bool), unknown), h
 
+
 def plot_entropy(h, title, save=None, show=False):
     import matplotlib
     if not show:
@@ -108,7 +113,7 @@ def plot_entropy(h, title, save=None, show=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument("yaml", help="map .yaml file (the .pgm must be where it points)")
     ap.add_argument("--legacy", action="store_true", help="method used in the lab reports")
     ap.add_argument("--save", help="save the entropy heat map to this PNG")
