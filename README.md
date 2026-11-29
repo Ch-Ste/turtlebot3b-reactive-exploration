@@ -1,121 +1,127 @@
-# Autopilot TurtleBot3 Repository
+# TurtleBot3 reactive exploration and map entropy
 
-This ROS 2 package implements an autonomous exploration system for TurtleBot3 Burger.  
-It uses a sector-based LiDAR obstacle detector, a side-aware motion controller, and an exploration manager that halts exploration once the map has reached a desired level.
+A small ROS 2 package that lets a TurtleBot3 Burger map an unknown arena on its own, using only its LiDAR
+and a Cartographer SLAM map, plus a tool that scores how uncertain the resulting map is. I built it for
+the Advanced Robotics course (EENG4, ECAM LaSalle) and compared it against a human teleoperating the same robot,
+in Gazebo and on real hardware.
 
-The system is designed to assess the reliability of autonomous exploration, SLAM-based mapping, and mobile robot navigation as opposed to a manual operation.
+![RQT graph of the autopilot](docs/img/rqt_autopilot.png)
 
----
+## What it does
 
-# 1. Repository Overview
+- `obstacle_detector` splits each LiDAR scan into front, left and right sectors and publishes whether the front is blocked and how much room each side has.
+- `movement_controller` drives straight, and turns toward the freer side when the front is blocked. A debounce filter avoids jitter on noisy scans.
+- `exploration_manager` watches the SLAM map and stops the robot once the explored share of the arena passes a threshold.
+- `tools/map_entropy.py` computes per-cell Shannon entropy of a saved map (`.yaml` + `.pgm`), after Stachniss et al.
 
-The repository contains three primary CPP files creating ROS2 nodes:
+It is deliberately a baseline: random, reactive wandering with no planner, to measure what the simplest approach costs.
 
-## 1.1 `obstacle_detector.cpp`
-Processes incoming LiDAR scans and extracts directional obstacle information:
-- Detects obstacles in the forward sector.
-- Computes clearance on the left and right sides.
-- Publishes:
-  - `/obstacle_detected` (`std_msgs/Bool`)
-  - `/left_clearance` (`std_msgs/Float32`)
-  - `/right_clearance` (`std_msgs/Float32`)
+## Results
 
-This node converts raw sensor data into compact representations used by the movement controller.
+Five runs per case, same start pose, tuned parameters.
 
----
+| | Autopilot | Human teleop |
+|---|---|---|
+| Simulation, mapping time | 143.4 s mean (std 17.1) | 59.4 s mean (std 4.3) |
+| Simulation, map entropy | 4300 bits mean | 4051 bits mean |
+| Real robot, runs finished | 2 of 5 | 5 of 5 |
 
-## 1.2 `movement_controller.cpp`
-A reactive motion controller that:
-- Moves forward when safe.
-- Stops and turns when an obstacle is detected.
-- Selects turn direction based on which side has greater clearance.
-- Subscribes to `/stop_exploration` to halt motion immediately.
+- On the decision matrix from the report (time 70%, accuracy 20%, ease of setup 10%) the autopilot scored 61 and the human 90.
+- The autopilot's maps were about as certain as the human ones, but it took roughly 2.4x longer and varied more from run to run.
+- On the real robot, the failed runs were caused by network delay on a router shared by about a dozen groups, not by the algorithm.
 
-Published topic:
-- `/cmd_vel` (`geometry_msgs/Twist`)
+Full method, tuning tables and discussion: [docs/lab2_autonomous_exploration.md](docs/lab2_autonomous_exploration.md).
+The earlier lab (SLAM with and without odometry, Nav2 goals and inflation radius) is summarised in
+[docs/lab1_mapping_and_navigation.md](docs/lab1_mapping_and_navigation.md).
 
----
+**Caveat on the entropy numbers.** The bit counts above come from my first version of the entropy script, which turned out to
+weigh mostly unknown cells. The corrected default is in `tools/map_entropy.py`, and the original is kept as `--legacy`.
+Details in [docs/entropy.md](docs/entropy.md).
 
-## 1.3 `exploration_manager.cpp`
-A supervision node that monitors map progress by analyzing the occupancy grid:
-- Subscribes to `/map` (from Cartographer or another SLAM module).
-- Computes map coverage using the ratio of known free space.
-- Uses an adjustable `map_ratio` parameter to calibrate stopping conditions.
-- Publishes `/stop_exploration` when exploration is considered complete.
+## Quick start
 
----
-
-# 2. Installation and Build Instructions
-
-Clone the package into a ROS 2 workspace:
+Tested design target: Ubuntu 22.04, ROS 2 Humble, TurtleBot3 packages, Gazebo, real world arena made of wood planks, Physical TurtleBot3 Burger.
 
 ```bash
-cd ~/YOURPATH/src
-git clone https://gitarero.ecam.fr/charles.stelandre/AdvancedRobotics_Lab2.git
+cd ~/ros2_ws/src
+git clone https://github.com/Ch-Ste/turtlebot3-reactive-exploration.git autopilot
+cd ~/ros2_ws && colcon build --packages-select autopilot
+source install/setup.bash
 ```
----
 
-# 3. Usage
-## 3.1 Running the autopilot
-After 2. Installaiton and Build Instructions :
+In simulation, in separate terminals:
+
 ```bash
-ros2 launch autopilot autopilot.launch.py
-```
-## 3.2 Configurable Parameters
-
-All nodes support runtime tuning through ROS 2 parameters. You may modify parameters directly in the code or via a YAML configuration file.
-
-### Obstacle Detector Parameters (`obstacle_detector.cpp`)
-
-- **`min_distance (double)`**  
-  Minimum distance at which an obstacle is considered dangerous.  
-  **Default:** 0.5 meters
-
-- **`sector_width_deg (int)`**  
-  Angular width (in degrees) of the forward, left, and right sectors.  
-  **Default:** 25 degrees
-
-### Movement Controller Parameters (`movement_controller.cpp`)
-
-- **`forward_speed (double)`**  
-  Linear velocity when no obstacle is detected.  
-  **Default:** 0.22 m/s
-
-- **`turn_speed (double)`**  
-  Angular velocity when turning to avoid obstacles.  
-  **Default:** 0.8 rad/s
-
-- **`debounce_cycles (int)`**  
-  Number of consecutive detections required to confirm an obstacle.  
-  **Default:** 3
-
-### Exploration Manager Parameters (`exploration_manager.cpp`)
-
-- **`map_ratio (double)`**  
-  Defines the portion of the occupancy grid that must be explored before stopping the robot.  
-  **Default:** 0.54
-
-**Explanation:**  
-The TurtleBot3 SLAM map may allocate a fixed-size occupancy grid larger than the actual environment.  
-`map_ratio` calibrates the “usable” portion of the map. Typical values range from 0.40 to 0.70 depending on the world size and SLAM resolution.
-
-
-# 4. Structure
-## This architecture is to be followed :
-```
-autopilot/
-├── src/
-│   ├── obstacle_detector.cpp
-│   ├── movement_controller.cpp
-│   ├── exploration_manager.cpp
-├── launch/
-│   ├── autopilot.launch.py
-├── CMakeLists.txt
-└── package.xml                     # ROS 2 package metadata and dependencies
+export TURTLEBOT3_MODEL=burger
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py            # or your own world
+ros2 launch turtlebot3_cartographer cartographer.launch.py use_sim_time:=True
+ros2 launch autopilot autopilot.launch.py                           # use_sim_time:=false on the real robot
 ```
 
-# 5. Contacts
+The robot wanders, the log prints `Explored: xx.x%`, and it stops when the threshold is reached.
+To resume after a stop: `ros2 topic pub --once /stop_exploration std_msgs/msg/Bool "{data: false}"`.
 
-For any assistance, support, or questions regarding the autopilot, please contact:
+### Calibrating `map_ratio` for a new world
 
-**Email:** `charles.stelandre@ecam.fr`
+The SLAM grid is larger than the arena, so the free-cell ratio never reaches 100%. Run once with
+`completion_threshold` very high, note the final raw ratio in the log, then set `map_ratio` to that value.
+The default (0.54) matches my simulated arena.
+
+## Parameters
+
+Set in [config/autopilot_params.yaml](config/autopilot_params.yaml), changeable at runtime with `ros2 param set`.
+
+| Node | Parameter | Default | Meaning |
+|---|---|---|---|
+| obstacle_detector | `min_distance` | 0.5 m | Front obstacle threshold |
+| obstacle_detector | `sector_width_deg` | 25 | Width of the front, left and right sectors |
+| movement_controller | `forward_speed` | 0.22 m/s | Burger maximum |
+| movement_controller | `turn_speed` | 0.8 rad/s | Turn rate when blocked |
+| movement_controller | `debounce_cycles` | 3 | Consecutive scans needed to flip the obstacle flag |
+| exploration_manager | `map_ratio` | 0.54 | Free/total ratio of a fully mapped arena |
+| exploration_manager | `completion_threshold` | 0.98 | Fraction of `map_ratio` at which to stop |
+
+## Map entropy tool
+
+```bash
+pip install -r tools/requirements.txt
+python tools/map_entropy.py path/to/map.yaml --save docs/img/my_map_entropy.png
+python tools/map_entropy.py path/to/map.yaml --legacy       # method used in the lab reports
+```
+
+## Tests
+
+```bash
+colcon test --packages-select autopilot && colcon test-result --verbose   # C++ sector and debounce logic
+pytest tools/tests -q                                                      # entropy tool
+```
+
+CI builds the package and runs both on every push (`.github/workflows/ci.yml`).
+
+## Layout
+
+```
+include/autopilot/sector_logic.hpp   LiDAR sector split, turn choice, debounce (no ROS dependency)
+src/                                 the three ROS 2 nodes
+launch/  config/                     launch file and parameters
+test/                                gtest for the sector logic
+tools/                               map entropy script and its tests
+docs/                                lab write-ups, entropy notes, figures
+```
+
+## Known limits
+
+- Random exploration is slow. Frontier-based goals sent to Nav2 are the next step.
+- No watchdog on stale LiDAR data, which hurts under network delay.
+- Entropy is computed from saved trinary maps, so it mostly counts unknown cells.
+- Simulation parameters were reused on the real robot without re-tuning.
+
+## References
+
+- C. Stachniss, G. Grisetti, W. Burgard, "Information Gain-based Exploration Using Rao-Blackwellized Particle Filters", RSS 2005. doi:10.15607/RSS.2005.I.009
+- H. Carrillo, P. Dames, V. Kumar, J. A. Castellanos, "Autonomous robotic exploration using occupancy grid maps and graph SLAM based on Shannon and Renyi entropy", ICRA 2015. doi:10.1109/ICRA.2015.7139224
+- ROBOTIS, [TurtleBot3 e-manual](https://emanual.robotis.com/docs/en/platform/turtlebot3/)
+
+## License
+
+MIT, see [LICENSE](LICENSE).
