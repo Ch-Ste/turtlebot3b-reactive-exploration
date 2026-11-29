@@ -4,13 +4,19 @@
 #include "std_msgs/msg/float32.hpp"
 #include <cmath>
 
+#include "autopilot/sector_logic.hpp"
+
+// Turns a raw LiDAR scan into three small signals the controller can use:
+// is something in front, and how much room is there on the left and right.
 class ObstacleDetector : public rclcpp::Node
 {
 public:
   ObstacleDetector() : Node("obstacle_detector")
   {
-    this->declare_parameter<double>("min_distance", 0.5);
-    this->declare_parameter<int>("sector_width_deg", 25);
+    min_distance_ = this->declare_parameter<double>("min_distance", 0.5);
+    sector_width_deg_ = this->declare_parameter<int>("sector_width_deg", 25);
+    
+    param_cb_ = this->add_on_set_parameters_callback(std::bind(&ObstacleDetector::on_parameters, this, std::placeholders::_1));
 
     scan_sub_ = this->create_subscription<sensor_msgs::msg::LaserScan>(
       "/scan", rclcpp::SensorDataQoS(),
@@ -23,78 +29,55 @@ public:
 
 private:
 
-  void scan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg)
+  rcl_interfaces::msg::SetParametersResult on_parameters(
+    const std::vector<rclcpp::Parameter> & params)
   {
-    double min_dist = this->get_parameter("min_distance").as_double();
-    int width_deg = this->get_parameter("sector_width_deg").as_int();
-
-    int width = width_deg;  // ~1° per reading → width in indices
-
-    auto &ranges = msg->ranges;
-    int n = ranges.size();
-    // Sector definition
-    // Front: indices near 0 and near end (wrap-around)
-    // Left : indices around +width°
-    // Right: indices around 360°-width°
-    
-    int front_start_1 = 0;
-    int front_end_1 = width;
-
-    int front_start_2 = n - width;
-    int front_end_2 = n - 1;
-
-    int left_start = width;
-    int left_end = 2 * width;
-
-    int right_start = n - 2 * width;
-    int right_end = n - width;
-
-    bool forward_obstacle = false;
-    float left_min = 1000.0f;
-    float right_min = 1000.0f;
-
-
-    // Front detection
-    auto check_range = [&](int i){
-      float r = ranges[i];
-      return (!std::isnan(r) && !std::isinf(r) && r > 0.01f);
-    };
-
-    for (int i=front_start_1; i<=front_end_1; i++) {
-      if (check_range(i) && ranges[i] < min_dist)
-        forward_obstacle = true;
+    rcl_interfaces::msg::SetParametersResult result;
+    result.successful = true;
+    for (const auto & p : params) {
+      if (p.get_name() == "min_distance") {
+        if (p.as_double() <= 0.0) {
+          result.successful = false;
+          result.reason = "min_distance must be > 0";
+        } else {
+          min_distance_ = p.as_double();
+        }
+      } else if (p.get_name() == "sector_width_deg") {
+        if (p.as_int() <= 0 || p.as_int() > 60) {
+          result.successful = false;
+          result.reason = "sector_width_deg must be in [1, 60]";
+        } else {
+          sector_width_deg_ = static_cast<int>(p.as_int());
+        }
+      }
     }
-    for (int i=front_start_2; i<=front_end_2; i++) {
-      if (check_range(i) && ranges[i] < min_dist)
-        forward_obstacle = true;
-    }
-
-    // Left sector detection
-    for (int i=left_start; i<=left_end; i++) {
-      if (check_range(i) && ranges[i] < left_min)
-        left_min = ranges[i];
-    }
-
-    // Right sector
-    for (int i=right_start; i<=right_end; i++) {
-      if (check_range(i) && ranges[i] < right_min)
-        right_min = ranges[i];
-    }
-
-    // Publish results
-    std_msgs::msg::Bool obs_msg;
-    obs_msg.data = forward_obstacle;
-    obstacle_pub_->publish(obs_msg);
-
-    std_msgs::msg::Float32 msg_l;
-    msg_l.data = left_min;
-    left_pub_->publish(msg_l);
-
-    std_msgs::msg::Float32 msg_r;
-    msg_r.data = right_min;
-    right_pub_->publish(msg_r);
+    return result;
   }
 
+  void scan_callback(const sensor_msgs::msg::LaserScan::SharedPtr msg)
+  {
+    const auto s = autopilot::summarize_scan(
+      msg->ranges, msg->angle_min, msg->angle_increment, msg->range_min, msg->range_max,
+      min_distance_, static_cast<double>(sector_width_deg_));
+
+    // Publish results
+    std_msgs::msg::Bool obstacle;
+    obstacle.data = s.front_blocked;
+    obstacle_pub_->publish(obstacle);
+
+    std_msgs::msg::Float32 left;
+    left.data = s.left_clearance;
+    left_pub_->publish(left);
+
+    std_msgs::msg::Float32 right;
+    right.data = s.right_clearance;
+    right_pub_->publish(right);
+  }
+
+  double min_distance_;
+  int sector_width_deg_;
+
+  rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_cb_;
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr scan_sub_;
   rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr obstacle_pub_;
   rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr left_pub_;
