@@ -16,7 +16,7 @@ def write_map(tmp_path, img, name="m"):
         "image": f"{name}.pgm",
         "mode": "trinary",
         "resolution": 0.05,
-        "origin":,
+        "origin": 0.0,
         "negate": 0,
         "occupied_thresh": 0.65,
         "free_thresh": 0.25,
