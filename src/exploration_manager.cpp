@@ -59,12 +59,6 @@ private:
 	    const double explored_ratio = static_cast<double>(free_cells) / static_cast<double>(total_cells);
 	    const double progress = explored_ratio / map_ratio_;
 		
-        for (int v : msg->data) {
-            if (v == 0) free_cells++;
-        } 
-		// Finding the exploration ratio
-		double explored_ratio = (double)free_cells / (double)total_cells;
-
 		RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "Explored: %.1f%% (raw free ratio %.3f)", progress * 100.0, explored_ratio);
 		
 		// Instruction if ratio exceeds the threshold (this value can be adjusted in function of the map)
